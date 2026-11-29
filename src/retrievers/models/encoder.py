@@ -3,6 +3,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 import transformers
 import math
+import matplotlib.pyplot as plt
+import numpy as np
+import seaborn as sns
 
 class TransformerEncoder(nn.Module):
     def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int, pooling_type: str, batch_size=32):
@@ -61,7 +64,7 @@ class TransformerEncoder(nn.Module):
 
     
     
-    def forward(self, x):
+    def forward(self, x, attention_map = False):
         token_dict = self.tokenizer(x, add_special_tokens=True, padding = True, return_tensors="pt", truncation = True, max_length = 512)
         tokens = token_dict["input_ids"].to(self.device)
         mask = token_dict["attention_mask"].to(self.device)
@@ -70,7 +73,11 @@ class TransformerEncoder(nn.Module):
         ped_vectors = self.pe.forward(vectors)
 
         for layer in self.layers:
-            ped_vectors = layer(ped_vectors, mask.unsqueeze(1))
+            if attention_map:
+                labels_for_attention_map = [self.tokenizer._convert_id_to_token(token) for token in tokens.cpu()[0]]
+                ped_vectors = layer(ped_vectors, mask.unsqueeze(1), labels_for_attention_map = labels_for_attention_map)
+            else:
+                ped_vectors = layer(ped_vectors, mask.unsqueeze(1))
         
         vectors_pooled = self.pool(ped_vectors, mask) # batch_size x emb_dim
         
@@ -90,8 +97,8 @@ class EncoderLayer(nn.Module):
             nn.Linear(feed_forward_dim, emb_dim),
         )
 
-    def forward(self, x, mask=None):
-        x_attendend = self.attention.forward(x, x, x, mask)
+    def forward(self, x, mask=None, labels_for_attention_map = None):
+        x_attendend = self.attention.forward(x, x, x, mask, labels_for_attention_map)
         x = self.layernorm1(x + x_attendend)
         x_feed_forward = self.feedforward(x)
         x = self.layernorm2(x + x_feed_forward)
@@ -111,12 +118,13 @@ def attention(query, key, value, mask=None, dropout=None):
     return torch.matmul(p_attn, value), p_attn
 
 
+
 class MultiHeadedAttention(nn.Module):
     """A simple Multi-head attention layer."""
     def __init__(self, h, d_model, dropout=0.1):
         "Take in model size and number of heads."
         super(MultiHeadedAttention, self).__init__()
-        assert d_model % h == 0
+        assert d_model % h == 0, 'd_model must give an integer when divided by hidden dimension'
         # We assume d_v always equals d_k
         self.d_k = d_model // h
         self.h = h
@@ -124,7 +132,7 @@ class MultiHeadedAttention(nn.Module):
         self.attn = None # store the attention maps
         self.dropout = nn.Dropout(p=dropout)
 
-    def forward(self, query, key, value, mask=None):
+    def forward(self, query, key, value, mask=None, attention_map_labels = None):
         nbatches = query.size(0)
         if mask is not None:
             # Same mask applied to all h heads.
@@ -135,6 +143,12 @@ class MultiHeadedAttention(nn.Module):
 
         # 2) Apply attention on all the projected vectors in batch. 
         x, self.attn = attention(query, key, value, mask=mask, dropout=self.dropout)
+
+        if attention_map_labels:
+            plot_attention_map(attention_map = self.attn, 
+                            queries_labels = attention_map_labels, 
+                            keys_labels = attention_map_labels,
+                            mask = mask)
 
         # 3) "Concat" using a view and apply a final linear. 
         x = x.transpose(1, 2).contiguous().view(nbatches, -1, self.h * self.d_k)
@@ -159,6 +173,42 @@ class PositionalEncoding(nn.Module):
     def forward(self, x):
         x = x + self.pe[:, : x.size(1)]
         return self.dropout(x)
+
+    
+def plot_attention_map(attention_map, queries_labels, keys_labels, mask, print_values:bool=False, ax=None, color_bar:bool=True):
+    """Plot the attention weights as a 2D heatmap"""
+    if ax is None:
+        fig, ax = plt.subplots(figsize = (10,6), dpi=300)
+    else:
+        fig = plt.gcf()
+    pad_start = min(np.argmin(mask.cpu().detach().numpy()[0,0,:,:]), len(mask))
+    attn = attention_map.detach().cpu().numpy()[0, 0, :pad_start, :pad_start]
+
+    im = ax.imshow(attn, cmap=sns.color_palette("viridis", as_cmap=True))
+    
+    ax.grid(False)
+    ax.set_ylabel(r"$\mathbf{Q}$")
+    ax.set_xlabel(r"$\mathbf{K}$")
+    ax.set_yticks(np.arange(pad_start))
+    ax.set_yticklabels(queries_labels[:pad_start])
+    ax.set_xticks(np.arange(pad_start))
+    ax.set_xticklabels(keys_labels[:pad_start])
+    plt.setp(ax.get_xticklabels(), rotation=45, ha="right",
+            rotation_mode="anchor")
+
+    # Loop over data dimensions and create text annotations.
+    if print_values:
+        for i in range(pad_start):
+            for j in range(pad_start):
+                text = ax.text(j, i, f"{attn[i, j]:.2f}",
+                            ha="center", va="center", color="w")
+
+    if color_bar:
+      fig.colorbar(im, fraction=0.02, pad=0.04)
+    fig.tight_layout()
+    plt.savefig('attention_map')
+    plt.close()
+
     
     
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ top_k: 10
 lr: 1e-4
 batch_size: 48
 save_dir: 'C:\Users\julia\Desktop\3_semester\deep learning\02456-retrieval-project\outputs\encoder\checkpoints'
-epochs: 50
+epochs: 10
 
 
 # Keep Hydra in the current directory to ensure relative paths are correct
