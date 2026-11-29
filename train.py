@@ -35,18 +35,16 @@ def main(cfg):
                         for idx in range(corpus.test.num_rows)
                     ]
 
-    encoder = hydra.utils.instantiate(cfg.model)
+    encoder_documents = hydra.utils.instantiate(cfg.model)
+    encoder_queries = hydra.utils.instantiate(cfg.model)
 
-    trainer = Trainer(encoder = encoder, lr = cfg.lr, batch_size= cfg.batch_size, epochs = cfg.epochs, save_path = cfg.save_dir)
+    trainer = Trainer(encoder_documents = encoder_documents, encoder_queries = encoder_queries, lr = cfg.lr, batch_size= cfg.batch_size, epochs = cfg.epochs, save_path = cfg.save_dir)
 
     trainer.train(train_queries = train_queries, val_queries = val_queries, documents = corpus.all_documents, k = cfg.top_k)
 
-    evaluate = evaluator(encoder = encoder, batch_size = cfg.batch_size, save_dir = cfg.save_dir)
+    evaluate = evaluator(encoder_documents = encoder_documents, encoder_queries = encoder_queries, batch_size = cfg.batch_size, save_dir = cfg.save_dir)
 
     evaluate.eval(test_queries, documents = corpus.all_documents, k = cfg.top_k )
-
-
-
 
 if __name__ == '__main__':
     main()
