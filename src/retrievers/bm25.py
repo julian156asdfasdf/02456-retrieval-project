@@ -56,7 +56,7 @@ class BM25(TFIDF):
 
             for term in set(self.GetDocumentVocabulary(doc)):
                 fij = bm25_matrix[i, self.term_to_index[term]]
-                bm25_matrix[i, self.term_to_index[term]] = (fij * (self.k1 + 1)) / (fij + self.k1*(1 - self.b + self.b * (document_lengths[doc]/average_document_length)))
+                bm25_matrix[i, self.term_to_index[term]] = (fij * (self.k1 + 1)) / (fij + self.k1*(1 - self.b + self.b * (document_lengths[doc]/average_document_length))) * self.idf[term]
 
         return bm25_matrix
 
