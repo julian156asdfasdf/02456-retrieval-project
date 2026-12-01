@@ -1,0 +1,10 @@
+{
+  "python.analysis.languageServerMode": "light",
+  "python.analysis.typeCheckingMode": "off",
+  "python.analysis.diagnosticMode": "openFilesOnly",
+  "python.analysis.indexing": false,
+  "python.analysis.autoImportCompletions": false,
+  "python.analysis.exclude": ["**/.venv", "**/retrieval_data", "**/outputs"],
+  "files.watcherExclude": {"**/.venv/**": true, "**/retrieval_data/**": true, "**/outputs/**": true},
+  "search.exclude": {"**/.venv": true, "**/retrieval_data": true, "**/outputs": true}
+}

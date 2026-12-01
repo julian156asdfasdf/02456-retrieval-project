@@ -37,33 +37,7 @@ class TransformerEncoder(nn.Module):
         self.layers = nn.ModuleList(self.layers)
 
 
-    def pool(self, x, mask = None):
-        """
-        Given a batch_size x sequence_length x emb_dim tensor, pool the input along the sequence_length dimension 
-        Returns: A pooled vector of shape batch_size x emb_dim
-        """
-        
-        mask = mask.unsqueeze(-1)
 
-        if self.pooling_type == 'cls':
-            # cls is the first token of each sequence, now this works since we added special tokens in the encoder
-            pooled_vec = x[:,0,:]
-            
-        elif self.pooling_type == 'max': 
-            x_masked = x.masked_fill(mask == 0, -1000) # We make the masked tokens really small, these are the embeddings where the mask is 0.
-            pooled_vec = x_masked.max(dim=1).values
-
-        elif self.pooling_type == 'mean':
-            # We do not want for the masked tokens to count toward the mean, so those become zero, then we dvide by sum of mask as oonly tokens that are not padding tokens should count.
-            x_masked = (x * mask) 
-            pooled_vec = x_masked.sum(dim = 1)/mask.sum(dim=1)
-
-
-        return pooled_vec
-
-
-    
-    
     def forward(self, x, attention_map = False):
         token_dict = self.tokenizer(x, add_special_tokens=True, padding = True, return_tensors="pt", truncation = True, max_length = 512)
         tokens = token_dict["input_ids"].to(self.device)
@@ -82,6 +56,23 @@ class TransformerEncoder(nn.Module):
         vectors_pooled = self.pool(ped_vectors, mask) # batch_size x emb_dim
         
         return vectors_pooled
+
+
+class PretrainedEncoder(nn.Module):
+    """just to see if this is more goated"""
+    def __init__(self, model_name='bert-base-cased', pooling_type='mean', max_length=256):
+        super().__init__()
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.pooling_type = pooling_type
+        self.max_length = max_length
+        self.tokenizer = transformers.AutoTokenizer.from_pretrained(model_name)
+        self.model = transformers.AutoModel.from_pretrained(model_name)
+        
+        
+        def forward(self, x, attention_map):
+            tokenizer = self.tokenizer(x, padding=True, truncation=True, max_length=self.max_length, return_tensors='pt').to(self.device)
+            out = self.model(**tokenizer, output_attentions=attention_map)
+            return pool(out.last_hidden_state, tokenizer["attention_mask"], self.pooling_type)
 
 
 class EncoderLayer(nn.Module):
@@ -103,20 +94,6 @@ class EncoderLayer(nn.Module):
         x_feed_forward = self.feedforward(x)
         x = self.layernorm2(x + x_feed_forward)
         return x    
-
-
-
-def attention(query, key, value, mask=None, dropout=None):
-    "Compute 'Scaled Dot Product Attention'"
-    d_k = query.size(-1)
-    scores = torch.matmul(query, key.transpose(-2, -1)) / math.sqrt(d_k)
-    if mask is not None:
-        scores = scores.masked_fill(mask == 0, -math.inf)
-    p_attn = F.softmax(scores, dim = -1)
-    if dropout is not None:
-        p_attn = dropout(p_attn)
-    return torch.matmul(p_attn, value), p_attn
-
 
 
 class MultiHeadedAttention(nn.Module):
@@ -174,6 +151,41 @@ class PositionalEncoding(nn.Module):
         x = x + self.pe[:, : x.size(1)]
         return self.dropout(x)
 
+
+def attention(query, key, value, mask=None, dropout=None):
+    "Compute 'Scaled Dot Product Attention'"
+    d_k = query.size(-1)
+    scores = torch.matmul(query, key.transpose(-2, -1)) / math.sqrt(d_k)
+    if mask is not None:
+        scores = scores.masked_fill(mask == 0, -math.inf)
+    p_attn = F.softmax(scores, dim = -1)
+    if dropout is not None:
+        p_attn = dropout(p_attn)
+    return torch.matmul(p_attn, value), p_attn
+
+def pool(self, x, mask = None):
+    """
+    Given a batch_size x sequence_length x emb_dim tensor, pool the input along the sequence_length dimension 
+    Returns: A pooled vector of shape batch_size x emb_dim
+    """
+    
+    mask = mask.unsqueeze(-1)
+
+    if self.pooling_type == 'cls':
+        # cls is the first token of each sequence, now this works since we added special tokens in the encoder
+        pooled_vec = x[:,0,:]
+        
+    elif self.pooling_type == 'max': 
+        x_masked = x.masked_fill(mask == 0, -1000) # We make the masked tokens really small, these are the embeddings where the mask is 0.
+        pooled_vec = x_masked.max(dim=1).values
+
+    elif self.pooling_type == 'mean':
+        # We do not want for the masked tokens to count toward the mean, so those become zero, then we dvide by sum of mask as oonly tokens that are not padding tokens should count.
+        x_masked = (x * mask) 
+        pooled_vec = x_masked.sum(dim = 1)/mask.sum(dim=1)
+
+
+    return pooled_vec
     
 def plot_attention_map(attention_map, queries_labels, keys_labels, mask, print_values:bool=False, ax=None, color_bar:bool=True):
     """Plot the attention weights as a 2D heatmap"""
@@ -209,8 +221,6 @@ def plot_attention_map(attention_map, queries_labels, keys_labels, mask, print_v
     plt.savefig('attention_map')
     plt.close()
 
-    
-    
 if __name__ == "__main__":
     test = ["the dog ate the cat", "the mouse sucked him off and looked at the sun"]
     print(test)
