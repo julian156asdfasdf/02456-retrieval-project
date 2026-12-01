@@ -1,0 +1,4 @@
+_target_: src.retrievers.models.encoder.PretrainedEncoder
+model_name: bert-base-cased
+pooling_type: mean
+max_length: 256

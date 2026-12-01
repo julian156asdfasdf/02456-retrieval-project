@@ -69,10 +69,10 @@ class PretrainedEncoder(nn.Module):
         self.model = transformers.AutoModel.from_pretrained(model_name)
         
         
-        def forward(self, x, attention_map):
-            tokenizer = self.tokenizer(x, padding=True, truncation=True, max_length=self.max_length, return_tensors='pt').to(self.device)
-            out = self.model(**tokenizer, output_attentions=attention_map)
-            return pool(out.last_hidden_state, tokenizer["attention_mask"], self.pooling_type)
+    def forward(self, x, attention_map):
+        tokenizer = self.tokenizer(x, padding=True, truncation=True, max_length=self.max_length, return_tensors='pt').to(self.device)
+        out = self.model(**tokenizer, output_attentions=attention_map)
+        return pool(out.last_hidden_state, tokenizer["attention_mask"], self.pooling_type)
 
 
 class EncoderLayer(nn.Module):
