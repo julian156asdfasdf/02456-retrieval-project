@@ -1,3 +1,5 @@
+import torch
+
 from src.retrievers.base_retriever import Retriever
 from src.data_utils.query import Query
 
@@ -21,3 +23,11 @@ def retrieveQueryAndGetRelevancies(model: Retriever, queries: list[Query], k: in
                 query_relevancies.append(False)
         relevancies.append(query_relevancies)
     return relevancies
+
+def get_device():
+    """Helper to get torch device"""
+    if torch.cuda.is_available():
+        return torch.device("cude")
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")

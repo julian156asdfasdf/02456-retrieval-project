@@ -1,11 +1,13 @@
 import torch
 import torch.nn as nn
 
+from ..retrievers.utils import get_device
+
 
 class DPRLoss(nn.Module):
     def __init__(self):
         super().__init__()
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = get_device()
 
     
     def forward(self, queries: torch.tensor, documents: torch.tensor):

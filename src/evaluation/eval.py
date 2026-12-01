@@ -1,14 +1,16 @@
 import torch
 import torch.nn as nn
-from src.training.loss import DPRLoss
 import random
 import torch
 import torch.nn.functional as F
+
+from src.training.loss import DPRLoss
 from tqdm import tqdm
+from ..retrievers.utils import get_device
 
 class evaluator:
     def __init__(self, encoder_documents, encoder_queries, batch_size, save_dir):
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = get_device()
         self.encoder_documents = encoder_documents.to(self.device)
         self.encoder_queries = encoder_queries.to(self.device)
 

@@ -1,15 +1,17 @@
 import torch
 import torch.nn as nn
-from src.training.loss import DPRLoss
 import random
 import torch
 import torch.nn.functional as F
-from tqdm import tqdm
 import os
+
+from src.training.loss import DPRLoss
+from tqdm import tqdm
+from ..retrievers.utils import get_device
 
 class Trainer:
     def __init__(self, encoder_documents, encoder_queries, lr=1e-4, batch_size=32, epochs=1, save_path = r'C:\Users\julia\Desktop\3_semester\deep learning\02456-retrieval-project\outputs\encoder\checkpoints'):
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = get_device()
         self.encoder_documents = encoder_documents.to(self.device)
         self.encoder_queries = encoder_queries.to(self.device)
         params = list(self.encoder_documents.parameters()) + list(self.encoder_queries.parameters())
