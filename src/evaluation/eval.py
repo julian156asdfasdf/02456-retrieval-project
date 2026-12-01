@@ -3,6 +3,7 @@ import torch.nn as nn
 import random
 import torch
 import torch.nn.functional as F
+from src.evaluation.metrics import Evaluate
 
 from src.training.loss import DPRLoss
 from tqdm import tqdm
@@ -38,13 +39,15 @@ class evaluator:
         scores = q_vecs @ d_vecs.T                            
         top = scores.topk(k, dim=1).indices              
 
-        recall = 0.0
+        outerlist = []
         for q, row in zip(queries, top):
-            retrieved = {doc_ids[j] for j in row}
-            relevant = set(q.relevant_document_ids)
-            recall += len(retrieved & relevant) / len(relevant)
 
-        print(f"recall {k}: {recall / len(queries):.4f}")
+            relevant = set(q.relevant_document_ids)
+            retrieved = [doc_ids[j] in relevant for j in row]
+
+            outerlist.append(retrieved)
+
+        print(Evaluate(outerlist,queries))
 
 
 
