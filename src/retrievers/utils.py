@@ -27,7 +27,7 @@ def retrieveQueryAndGetRelevancies(model: Retriever, queries: list[Query], k: in
 def get_device():
     """Helper to get torch device"""
     if torch.cuda.is_available():
-        return torch.device("cude")
+        return torch.device("cuda")
     if torch.backends.mps.is_available():
         return torch.device("mps")
     return torch.device("cpu")
