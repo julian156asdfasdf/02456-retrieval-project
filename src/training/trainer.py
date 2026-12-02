@@ -9,6 +9,10 @@ from src.training.loss import DPRLoss
 from tqdm import tqdm
 from ..retrievers.utils import get_device
 
+from pathlib import Path
+import matplotlib.pyplot as plt
+from src.evaluation.metrics import Evaluate
+
 class Trainer:
     def __init__(self, encoder_documents, encoder_queries, lr=1e-4, batch_size=32, epochs=1, save_path = r'C:\Users\julia\Desktop\3_semester\deep learning\02456-retrieval-project\outputs\encoder\checkpoints'):
         self.device = get_device()
@@ -29,6 +33,8 @@ class Trainer:
             for id, text in zip(ids, texts):
                 self.doc_text[id] = text
 
+        loss_history = []
+        recall_history = []    
 
         for epoch in range(self.epochs):
             self.encoder_documents.train()
@@ -37,7 +43,8 @@ class Trainer:
             self.encoder_documents.eval()
             self.encoder_queries.eval()
             val_recall = self.one_validation_epoch(val_queries, documents, k)
-
+            loss_history.append(train_loss)
+            recall_history.append(val_recall)
 
             print(f"epoch {epoch + 1} loss {train_loss} validation top-{k} recall: {val_recall}")
 
@@ -45,6 +52,21 @@ class Trainer:
         torch.save(self.encoder_documents.state_dict(), self.save_path + r'\encoder_documents.pt')
         torch.save(self.encoder_queries.state_dict(), self.save_path + r'\encoder_queries.pt')
 
+        epochs = range(1, len(loss_history) + 1)
+        fig, (loss_ax, recall_ax) = plt.subplots(
+        2, 1, sharex=True, figsize=(6, 4), layout="constrained"
+        )
+
+        loss_ax.plot(epochs, loss_history, marker="o")
+        loss_ax.set_ylabel("Mean training loss")
+
+        recall_ax.plot(epochs, recall_history, marker="o")
+        recall_ax.set_ylabel(f"Validation Recall@{k}")
+        recall_ax.set_xlabel("Epoch")
+        recall_ax.set_xticks(list(epochs))
+
+        fig.savefig(Path(self.save_path) / "dpr_training.pdf")
+        plt.close(fig)
 
     def one_train_epoch(self, queries):
 
@@ -68,7 +90,7 @@ class Trainer:
 
             total += loss.item()
             n_batches += 1
-        return loss
+        return total / n_batches
 
 
     def one_validation_epoch(self, val_queries, documents, k):
@@ -81,13 +103,12 @@ class Trainer:
         scores = q_vecs @ d_vecs.T                            
         top = scores.topk(k, dim=1).indices              
 
-        recall = 0.0
-        for q, row in zip(val_queries, top):
-            retrieved = {doc_ids[j] for j in row}
-            relevant = set(q.relevant_document_ids)
-            recall += len(retrieved & relevant) / len(relevant)
+        relevancies = []
+        for query, row in zip(val_queries, top):
+            relevant_ids = set(query.relevant_document_ids)
+            relevancies.append([doc_ids[index] in relevant_ids for index in row])
 
-        return recall/ len(val_queries)
+        return Evaluate(relevancies, val_queries)["recall"]
 
 
 
