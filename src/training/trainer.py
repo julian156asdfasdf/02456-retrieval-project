@@ -35,6 +35,7 @@ class Trainer:
 
         loss_history = []
         recall_history = []    
+        os.makedirs(self.save_path, exist_ok=True)
 
         for epoch in range(self.epochs):
             self.encoder_documents.train()
@@ -42,15 +43,25 @@ class Trainer:
             train_loss = self.one_train_epoch(train_queries)
             self.encoder_documents.eval()
             self.encoder_queries.eval()
-            val_recall = self.one_validation_epoch(val_queries, documents, k)
+
+            val_recall = self.one_validation_epoch(val_queries, documents, k, epoch)
+
+            if val_recall > max(recall_history):
+                best_doc_encoder = self.encoder_documents.state_dict()
+                best_query_encoder = self.encoder_queries.state_dict()
+
+
+
             loss_history.append(train_loss)
             recall_history.append(val_recall)
 
+            torch.save(self.encoder_documents.state_dict(), self.save_path + rf'\encoder_documents_epoch_{epoch}.pt')
+            torch.save(self.encoder_queries.state_dict(), self.save_path + rf'\encoder_queries_epoch_{epoch}.pt')
+
             print(f"epoch {epoch + 1} loss {train_loss} validation top-{k} recall: {val_recall}")
 
-        os.makedirs(self.save_path, exist_ok=True)
-        torch.save(self.encoder_documents.state_dict(), self.save_path + r'\encoder_documents.pt')
-        torch.save(self.encoder_queries.state_dict(), self.save_path + r'\encoder_queries.pt')
+        torch.save(best_doc_encoder, self.save_path + rf'\encoder_documents_best.pt')
+        torch.save(best_query_encoder, self.save_path + rf'\encoder_queries_best.pt')
 
         epochs = range(1, len(loss_history) + 1)
         fig, (loss_ax, recall_ax) = plt.subplots(
@@ -110,14 +121,32 @@ class Trainer:
 
         return Evaluate(relevancies, val_queries)["recall"]
 
+    def one_validation_epoch(self, val_queries, documents, k, epoch):
+        doc_ids = [id for ids in documents["document_id"] for id in ids]  
+        doc_texts = [text for texts in documents["text"] for text in texts]
+
+        d_vecs = self.encode(doc_texts, self.encoder_documents, attention_map_label = f'attention_map_validation_document_epoch_{epoch}')                        
+        q_vecs = self.encode([q.text for q in val_queries], self.encoder_queries, attention_map_label = f'attention_map_validation_query_epoch_{epoch}')
+
+        scores = q_vecs @ d_vecs.T                            
+        top = scores.topk(k, dim=1).indices              
+
+        relevancies = []
+        for query, row in zip(val_queries, top):
+            relevant_ids = set(query.relevant_document_ids)
+            relevancies.append([doc_ids[index] in relevant_ids for index in row])
+
+        return Evaluate(relevancies, val_queries)["recall"]
 
 
-    def encode(self, texts, encoder):
+
+    def encode(self, texts, encoder, attention_map_label):
         vecs = []
         with torch.no_grad():
             for i in tqdm(range(0, len(texts), self.batch_size)):
-                vecs.append(encoder(texts[i:i + self.batch_size], i >= len(texts) - self.batch_size).cpu())
+                vecs.append(encoder(texts[i:i + self.batch_size], i >= len(texts) - self.batch_size, attention_map_label).cpu())
         return torch.cat(vecs)    
+
 
 
 
