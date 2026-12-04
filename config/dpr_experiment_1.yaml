@@ -1,0 +1,23 @@
+defaults:
+  - dataset: fiqa
+  - model: encoder
+  - _self_  
+
+experiment_name: dpr_experiment_1
+device: gpu
+base_path: "."
+top_k: 10
+lr: 2e-4
+batch_size: 48
+save_dir: 'outputs/encoder/dpr_experiment_1' 
+epochs: 10
+
+model:
+  pooling_type: 'cls'
+  n_heads: 4
+  n_layers: 3
+  dropout: 0.1
+
+hydra:
+  run:
+    dir: "outputs/encoder/"

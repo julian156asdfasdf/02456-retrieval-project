@@ -11,11 +11,11 @@ class DPRLoss(nn.Module):
 
     
     def forward(self, queries: torch.tensor, documents: torch.tensor):
-        sim_matrix = (queries @ documents.T)
+        # We add dividing by the sqrt of the queries size
+        sim_matrix = (queries @ documents.T) / queries.shape[1] ** 0.5
 
         # We can rewrite the equation from the project description
         # With ln(a/b) = ln(a) - ln(b)
-        # Also are we supposed to two seperate encoders? one for query and one for documents?
         positives = torch.diag(sim_matrix)
         
         loss = -positives + torch.logsumexp(sim_matrix, dim=1)

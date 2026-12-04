@@ -3,85 +3,16 @@ import torch.nn as nn
 import torch.nn.functional as F
 import transformers
 import math
+import matplotlib
+matplotlib.use("Agg") # So it does not render.
+
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
 
 from ..utils import get_device
 
-class TransformerEncoder(nn.Module):
-    def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int, pooling_type: str, batch_size=32):
-        super().__init__()
-        self.device = get_device()
 
-        self.n_layers = n_layers
-        self.n_heads = n_heads
-        self.emb_dim = emb_dim
-        self.hidden_dim = hidden_dim
-        self.feed_forward_dim = feed_forward_dim
-        self.batch_size = batch_size
-        self.pooling_type = pooling_type
-
-        self.setup_model()
-
-
-    def setup_model(self):
-        """
-        Instantiate the model.
-        """
-        self.tokenizer = transformers.AutoTokenizer.from_pretrained("bert-base-cased")
-        self.embeddings = nn.Embedding(self.tokenizer.vocab_size, self.emb_dim)
-        self.pe = PositionalEncoding(self.emb_dim, 0.1)
-
-        self.layers = []
-        for _ in range(self.n_layers):
-            self.layers.append(EncoderLayer(n_heads = self.n_heads, emb_dim = self.emb_dim, feed_forward_dim = self.feed_forward_dim, dropout = 0.2))
-        self.layers = nn.ModuleList(self.layers)
-
-
-    def pool(self, x, mask = None):
-        """
-        Given a batch_size x sequence_length x emb_dim tensor, pool the input along the sequence_length dimension 
-        Returns: A pooled vector of shape batch_size x emb_dim
-        """
-        
-        mask = mask.unsqueeze(-1)
-
-        if self.pooling_type == 'cls':
-            # cls is the first token of each sequence, now this works since we added special tokens in the encoder
-            pooled_vec = x[:,0,:]
-            
-        elif self.pooling_type == 'max': 
-            x_masked = x.masked_fill(mask == 0, -1000) # We make the masked tokens really small, these are the embeddings where the mask is 0.
-            pooled_vec = x_masked.max(dim=1).values
-
-        elif self.pooling_type == 'mean':
-            # We do not want for the masked tokens to count toward the mean, so those become zero, then we dvide by sum of mask as oonly tokens that are not padding tokens should count.
-            x_masked = (x * mask) 
-            pooled_vec = x_masked.sum(dim = 1)/mask.sum(dim=1)
-
-
-        return pooled_vec
-
-
-    def forward(self, x, attention_map = False):
-        token_dict = self.tokenizer(x, add_special_tokens=True, padding = True, return_tensors="pt", truncation = True, max_length = 512)
-        tokens = token_dict["input_ids"].to(self.device)
-        mask = token_dict["attention_mask"].to(self.device)
-
-        vectors = self.embeddings(tokens)
-        ped_vectors = self.pe.forward(vectors)
-
-        for layer in self.layers:
-            if attention_map:
-                labels_for_attention_map = [self.tokenizer._convert_id_to_token(token) for token in tokens.cpu()[0]]
-                ped_vectors = layer(ped_vectors, mask.unsqueeze(1), labels_for_attention_map = labels_for_attention_map)
-            else:
-                ped_vectors = layer(ped_vectors, mask.unsqueeze(1))
-        
-        vectors_pooled = self.pool(ped_vectors, mask) # batch_size x emb_dim
-        
-        return vectors_pooled
 
 
 class PretrainedEncoder(nn.Module):

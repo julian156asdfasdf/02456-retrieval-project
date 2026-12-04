@@ -15,8 +15,8 @@ class evaluator:
         self.encoder_documents = encoder_documents.to(self.device)
         self.encoder_queries = encoder_queries.to(self.device)
 
-        self.encoder_documents.load_state_dict(torch.load(save_dir + r'\encoder_documents.pt'))
-        self.encoder_queries.load_state_dict(torch.load(save_dir + r'\encoder_queries.pt'))
+        self.encoder_documents.load_state_dict(torch.load(save_dir + r'\encoder_documents_best.pt'))
+        self.encoder_queries.load_state_dict(torch.load(save_dir + r'\encoder_queries_best.pt'))
 
         self.batch_size = batch_size
 

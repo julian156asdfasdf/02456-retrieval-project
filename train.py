@@ -27,11 +27,11 @@ def main(cfg):
                            ) 
                         for idx in range(corpus.val.num_rows)
                     ]
-    
+
     test_queries =  [Query(corpus.test['question'][idx], 
-                           id=corpus.test['query_id'][idx], 
-                           relevant_document_ids=corpus.relevant_ids[corpus.test['query_id'][idx]]
-                           ) 
+                        id=corpus.test['query_id'][idx], 
+                        relevant_document_ids=corpus.relevant_ids[corpus.test['query_id'][idx]]
+                        ) 
                         for idx in range(corpus.test.num_rows)
                     ]
 

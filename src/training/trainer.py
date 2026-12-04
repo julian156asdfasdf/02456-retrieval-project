@@ -4,6 +4,7 @@ import random
 import torch
 import torch.nn.functional as F
 import os
+import copy
 
 from src.training.loss import DPRLoss
 from tqdm import tqdm
@@ -46,14 +47,16 @@ class Trainer:
 
             val_recall = self.one_validation_epoch(val_queries, documents, k, epoch)
 
-            if val_recall > max(recall_history):
-                best_doc_encoder = self.encoder_documents.state_dict()
-                best_query_encoder = self.encoder_queries.state_dict()
-
-
-
             loss_history.append(train_loss)
             recall_history.append(val_recall)
+
+            if val_recall >= max(recall_history):
+                best_doc_encoder = copy.deepcopy(self.encoder_documents.state_dict())
+                best_query_encoder = copy.deepcopy(self.encoder_queries.state_dict())
+
+
+
+
 
             torch.save(self.encoder_documents.state_dict(), self.save_path + rf'\encoder_documents_epoch_{epoch}.pt')
             torch.save(self.encoder_queries.state_dict(), self.save_path + rf'\encoder_queries_epoch_{epoch}.pt')
@@ -76,7 +79,7 @@ class Trainer:
         recall_ax.set_xlabel("Epoch")
         recall_ax.set_xticks(list(epochs))
 
-        fig.savefig(Path(self.save_path) / "dpr_training.pdf")
+        fig.savefig(Path(self.save_path) / f"{Path(self.save_path).name}.pdf")  # dpr_experiment_1.pdf
         plt.close(fig)
 
     def one_train_epoch(self, queries):

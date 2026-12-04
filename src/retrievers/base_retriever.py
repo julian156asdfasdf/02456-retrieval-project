@@ -2,7 +2,7 @@ import os
 import pickle
 from abc import ABC, abstractmethod
 from src.data_utils.dataset import DocumentDataset
-
+import numpy as np
 class Retriever(ABC):
     def __init__(self, documents: list[dict] = None, index_path: str = None) -> None:
         if not index_path is None:
@@ -41,11 +41,24 @@ class Retriever(ABC):
     def CalculateScores(self, query: str):
         raise NotImplementedError("Must overwrite")
     
-    def Lookup(self, queries: list[str], k: int) -> list:
+    #def Lookup(self, queries: list[str], k: int) -> list:
+    #    """
+    #    @param queries: The input text(s) to which relevant passages should be found.
+    #    @param k: The number of relevant passages to retrieve for each input query.
+    #    """
+    #    scores = self.CalculateScores(queries)
+    #    ranked_documents = [[d for _, d in sorted(zip(query_scores, self.index.GetDocuments()), key=lambda pair: pair[0], reverse=True)] for query_scores in scores]
+    #    return [ranked_document[:min(k, len(ranked_documents[0]))] for ranked_document in ranked_documents]
+
+    def Lookup(self, queries: list[str], k: int, batch_size: int = 1000) -> list:
         """
         @param queries: The input text(s) to which relevant passages should be found.
         @param k: The number of relevant passages to retrieve for each input query.
         """
-        scores = self.CalculateScores(queries)
-        ranked_documents = [[d for _, d in sorted(zip(query_scores, self.index.GetDocuments()), key=lambda pair: pair[0], reverse=True)] for query_scores in scores]
-        return [ranked_document[:min(k, len(ranked_documents[0]))] for ranked_document in ranked_documents]
+        documents = self.index.GetDocuments()
+        results = []
+        for start in range(0, len(queries), batch_size):
+            scores = self.CalculateScores(queries[start:start + batch_size])
+            top = np.argsort(-scores, axis=1)[:, :k]
+            results += [[documents[j] for j in row] for row in top]
+        return results

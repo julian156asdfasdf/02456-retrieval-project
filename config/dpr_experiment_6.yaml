@@ -1,0 +1,24 @@
+# dpr_experiment_6: fiqa, 8 attention heads
+defaults:
+  - dataset: fiqa
+  - model: encoder
+  - _self_  # last, so the model settings below override config/model/encoder.yaml
+
+experiment_name: dpr_experiment_6
+device: gpu
+base_path: "."
+top_k: 10
+lr: 2e-4
+batch_size: 48
+save_dir: 'outputs/encoder/dpr_experiment_6'  # the training figure is named after this folder
+epochs: 10
+
+model:
+  pooling_type: 'mean'
+  n_heads: 8
+  n_layers: 3
+  dropout: 0.1
+
+hydra:
+  run:
+    dir: "outputs/encoder/"

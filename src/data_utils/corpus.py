@@ -3,6 +3,8 @@ import shutil
 import json
 from datasets import Dataset, DatasetDict, load_from_disk
 from src.data_utils.download_retrieval_datasets import get_fiqa_dataset, get_squad_dataset
+import json
+import random
 
 class Corpus:
     def __init__(self, dataset_name: str, base_dir: str):
@@ -26,6 +28,13 @@ class Corpus:
             with open(f'{base_dir}/{self.dataset_name}/relevant_ids.json', 'r') as f:
                 self.relevant_ids = json.load(f)
 
+        if 'test' not in self.ds:   # squad has no test split
+            full = self.ds['validation']
+            titles = sorted(set(full['title']))
+            random.Random(0).shuffle(titles)
+            val_titles = set(titles[:8])
+            self.ds['validation'] = full.filter(lambda row: row['title'] in val_titles)
+            self.ds['test'] = full.filter(lambda row: row['title'] not in val_titles)
 
     @property
     def train(self):
@@ -52,8 +61,14 @@ class Corpus:
             all_text += test_text
             all_ids  += test_ids
 
-        return Dataset.from_dict({'text': all_text,
-                                  'document_id': all_ids})
+
+        unique = {i: t for ids, texts in zip(all_ids, all_text) for i, t in zip(ids, texts)} 
+
+        return Dataset.from_dict({'text': [[t] for t in unique.values()],
+                                'document_id': [[i] for i in unique]})
+    
+        #return Dataset.from_dict({'text': all_text,
+        #                         'document_id': all_ids})
 
 
     def __load_data(self, base_dir) -> dict[Dataset]:
@@ -73,13 +88,18 @@ class Corpus:
                          }
         
         for key in self.ds:
+            if self.dataset_name == 'squad':
+                self.ds[key] = self.ds[key].map(lambda r: {'context': [r['context']]})
             self.ds[key] = self.ds[key].rename_column(column_mapping[self.dataset_name], 'text')
         return self.ds
+
+
 
     def __assign_ids(self):
         q_id_counter = 0
         doc_id_counter = 0
         relevant_document_ids = {}
+        doc_ids_by_text = {}  
 
         for key in self.ds:
             query_ids = []
@@ -89,9 +109,10 @@ class Corpus:
                 documents = self.ds[key]['text'][i]
                 relevant_ids = []
                 for doc in documents:
-                    relevant_ids.append(f'doc{doc_id_counter}')
-                    doc_id_counter += 1
-                
+                    if doc not in doc_ids_by_text:
+                        doc_ids_by_text[doc] = f'doc{len(doc_ids_by_text)}'
+                    relevant_ids.append(doc_ids_by_text[doc])
+
                 document_ids.append(relevant_ids)
                 
                 relevant_document_ids[f'q{q_id_counter}'] = relevant_ids

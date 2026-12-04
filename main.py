@@ -35,25 +35,25 @@ def main(cfg):
 
     ### Initialize TF-IDF or BM25 class
     
-    tf_idf = TFIDF(documents=corpus.all_documents)
-    #bm_25 = BM25(documents=corpus.all_documents)
+    #tf_idf = TFIDF(documents=corpus.all_documents)
+    bm_25 = BM25(documents=corpus.all_documents)
 
-    retrieval_method = tf_idf
+    retrieval_method = bm_25
     
     
     
     ### Retrieve top-k relevant queries
-    train_relevancies = retrieveQueryAndGetRelevancies(retrieval_method, train_queries, k=cfg.top_k)
-    val_relevancies = retrieveQueryAndGetRelevancies(retrieval_method, val_queries, k=cfg.top_k)
+    #train_relevancies = retrieveQueryAndGetRelevancies(retrieval_method, train_queries, k=cfg.top_k)
+    #val_relevancies = retrieveQueryAndGetRelevancies(retrieval_method, val_queries, k=cfg.top_k)
     test_relevancies = retrieveQueryAndGetRelevancies(retrieval_method, test_queries, k=cfg.top_k)
 
     ### Evaluate
-    train_scores = Evaluate(train_relevancies, train_queries)
-    val_scores = Evaluate(val_relevancies, val_queries)
+    #train_scores = Evaluate(train_relevancies, train_queries)
+    #val_scores = Evaluate(val_relevancies, val_queries)
     test_scores = Evaluate(test_relevancies, test_queries)
 
-    print(f'Train results: {train_scores}')
-    print(f'Val results: {val_scores}')
+    #print(f'Train results: {train_scores}')
+    #print(f'Val results: {val_scores}')
     print(f'Test results: {test_scores}')
 
 if __name__ == '__main__':
